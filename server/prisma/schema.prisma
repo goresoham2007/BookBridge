@@ -1,0 +1,708 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum UserRole {
+  DONOR
+  RECEIVER
+  BOTH
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  WARNED
+  SUSPENDED
+  BANNED
+  DELETED
+}
+
+enum ProfileKind {
+  INDIVIDUAL
+  STUDENT
+  NGO
+  INSTITUTION
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BookCondition {
+  NEW
+  GOOD
+  FAIR
+}
+
+enum ListingType {
+  SINGLE
+  BULK
+  DIGITAL_NOTES
+}
+
+enum HandoverMode {
+  PICKUP
+  MEETUP
+  COURIER
+  ANY
+}
+
+enum BookStatus {
+  PENDING_VERIFICATION
+  AVAILABLE
+  REQUESTED
+  APPROVED
+  HANDED_OVER
+  COMPLETED
+  PAUSED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum ImageSource {
+  UPLOAD
+  OPEN_LIBRARY
+  GOOGLE_BOOKS
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  HANDED_OVER
+  COMPLETED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+enum DonationStatus {
+  APPROVED
+  HANDED_OVER
+  COMPLETED
+  CANCELLED
+}
+
+enum WantedStatus {
+  OPEN
+  FULFILLED
+  CLOSED
+  EXPIRED
+}
+
+enum ConversationType {
+  DIRECT
+  SUPPORT
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  BOOK_SUGGESTION
+  SYSTEM
+}
+
+enum NotificationType {
+  REQUEST_RECEIVED
+  REQUEST_APPROVED
+  REQUEST_DECLINED
+  REQUEST_CANCELLED
+  REQUEST_EXPIRED
+  HANDOVER_CONFIRMED
+  DONATION_COMPLETED
+  LISTING_APPROVED
+  LISTING_REJECTED
+  LISTING_EXPIRED
+  NEW_MESSAGE
+  NGO_VERIFIED
+  NGO_REJECTED
+  WANTED_RESPONSE
+  ACCOUNT_WARNING
+  SYSTEM
+}
+
+enum ReportTargetType {
+  BOOK
+  USER
+  WANTED_POST
+  MESSAGE
+}
+
+enum ReportReason {
+  FAKE_LISTING
+  SPAM
+  ABUSE
+  INAPPROPRIATE_CONTENT
+  SCAM
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum ReportAction {
+  NONE
+  WARNED
+  LISTING_REMOVED
+  SUSPENDED
+  BANNED
+}
+
+// ==========================================
+// ACCOUNTS, PROFILES & VERIFICATION
+// ==========================================
+
+model User {
+  id                     String        @id @default(uuid())
+  email                  String        @unique
+  passwordHash           String?
+  googleId               String?       @unique
+  role                   UserRole      @default(BOTH)
+  status                 AccountStatus @default(ACTIVE)
+  isEmailVerified        Boolean       @default(false)
+  emailVerifyTokenHash   String?
+  emailVerifyExpiresAt   DateTime?
+  passwordResetTokenHash String?
+  passwordResetExpiresAt DateTime?
+  tokenVersion           Int           @default(0)
+  lastLoginAt            DateTime?
+  deletedAt              DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  profile                  Profile?
+  ngoVerifications         NgoVerification[]         @relation("NgoApplicant")
+  reviewedNgoVerifications NgoVerification[]         @relation("NgoReviewer")
+  donatedBooks             Book[]                    @relation("BookDonor")
+  reviewedBooks            Book[]                    @relation("BookReviewer")
+  sentRequests             Request[]                 @relation("RequestRequester")
+  receivedRequests         Request[]                 @relation("RequestDonor")
+  donationsGiven           Donation[]                @relation("DonationDonor")
+  donationsReceived        Donation[]                @relation("DonationReceiver")
+  wantedPosts              WantedPost[]
+  conversationParticipants ConversationParticipant[]
+  sentMessages             Message[]                 @relation("MessageSender")
+  notifications            Notification[]
+  reviewsGiven             Review[]                  @relation("ReviewAuthor")
+  reviewsReceived          Review[]                  @relation("ReviewTarget")
+  wishlistItems            Wishlist[]
+  favoriteItems            Favorite[]
+  reportsFiled             Report[]                  @relation("ReportReporter")
+  reportsAgainst           Report[]                  @relation("ReportTargetUser")
+  reportsReviewed          Report[]                  @relation("ReportReviewer")
+  blocksInitiated          Block[]                   @relation("BlockInitiator")
+  blocksReceived           Block[]                   @relation("BlockTarget")
+  auditLogs                AuditLog[]
+
+  @@index([role, status])
+  @@index([createdAt])
+}
+
+model Profile {
+  id                  String      @id @default(uuid())
+  userId              String      @unique
+  fullName            String
+  avatarUrl           String?
+  avatarPublicId      String?
+  phone               String?
+  bio                 String?
+  accountKind         ProfileKind @default(INDIVIDUAL)
+  institutionName     String?
+  classOrSemester     String?
+  boardOrUniversity   String?
+  ngoName             String?
+  ngoRegistrationNo   String?
+  ngoWebsite          String?
+  isNgoVerified       Boolean     @default(false)
+  locationId          String?
+  city                String?
+  area                String?
+  pincode             String?
+  addressLine         String?
+  latitude            Float?
+  longitude           Float?
+  preferredLanguage   String      @default("en")
+  studentsHelpedCount Int         @default(0)
+  booksDonatedCount   Int         @default(0)
+  booksReceivedCount  Int         @default(0)
+  ratingAvg           Float       @default(0)
+  ratingCount         Int         @default(0)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([city, pincode])
+  @@index([locationId])
+  @@index([isNgoVerified])
+}
+
+model NgoVerification {
+  id                 String             @id @default(uuid())
+  userId             String
+  organizationName   String
+  registrationNumber String
+  documentUrl        String
+  documentPublicId   String
+  documentType       String
+  notes              String?
+  status             VerificationStatus @default(PENDING)
+  reviewedById       String?
+  reviewedAt         DateTime?
+  rejectionReason    String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user       User  @relation("NgoApplicant", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("NgoReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+}
+
+// ==========================================
+// TAXONOMY & LOCATIONS
+// ==========================================
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  icon        String   @default("book")
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subjects    Subject[]
+  books       Book[]
+  wantedPosts WantedPost[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Subject {
+  id         String   @id @default(uuid())
+  name       String
+  slug       String   @unique
+  categoryId String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  books       Book[]
+  wantedPosts WantedPost[]
+
+  @@index([categoryId, isActive])
+  @@index([name])
+}
+
+model Location {
+  id            String   @id @default(uuid())
+  city          String
+  state         String
+  country       String   @default("India")
+  pincodePrefix String?
+  latitude      Float?
+  longitude     Float?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  profiles    Profile[]
+  books       Book[]
+  wantedPosts WantedPost[]
+
+  @@unique([city, state, country])
+  @@index([city])
+  @@index([state])
+  @@index([isActive])
+}
+
+// ==========================================
+// BOOK LISTINGS & IMAGES
+// ==========================================
+
+model Book {
+  id                String        @id @default(uuid())
+  slug              String        @unique
+  donorId           String
+  title             String
+  author            String
+  isbn              String?
+  publisher         String?
+  edition           String?
+  description       String?
+  categoryId        String
+  subjectId         String?
+  classOrSemester   String?
+  boardOrUniversity String?
+  language          String        @default("English")
+  condition         BookCondition @default(GOOD)
+  listingType       ListingType   @default(SINGLE)
+  quantity          Int           @default(1)
+  availableQuantity Int           @default(1)
+  bulkDetails       String?
+  handoverMode      HandoverMode  @default(ANY)
+  locationId        String?
+  city              String
+  area              String?
+  pincode           String?
+  latitude          Float?
+  longitude         Float?
+  status            BookStatus    @default(PENDING_VERIFICATION)
+  rejectionReason   String?
+  reviewedById      String?
+  reviewedAt        DateTime?
+  expiresAt         DateTime?
+  viewCount         Int           @default(0)
+  requestCount      Int           @default(0)
+  searchVector      Unsupported("tsvector")?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  deletedAt         DateTime?
+
+  donor                User           @relation("BookDonor", fields: [donorId], references: [id], onDelete: Cascade)
+  reviewedBy           User?          @relation("BookReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  category             Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subject              Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  location             Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  images               BookImage[]
+  requests             Request[]
+  donations            Donation[]
+  wishlistItems        Wishlist[]
+  favoriteItems        Favorite[]
+  conversations        Conversation[]
+  suggestedInMessages  Message[]      @relation("SuggestedBook")
+  fulfilledWantedPosts WantedPost[]   @relation("WantedFulfilledByBook")
+  reports              Report[]       @relation("ReportTargetBook")
+
+  @@index([status, createdAt])
+  @@index([donorId, status])
+  @@index([categoryId, status])
+  @@index([subjectId, status])
+  @@index([city, pincode, status])
+  @@index([locationId, status])
+  @@index([condition, language])
+  @@index([isbn])
+  @@index([expiresAt])
+  @@index([searchVector], type: Gin)
+}
+
+model BookImage {
+  id        String      @id @default(uuid())
+  bookId    String
+  url       String
+  publicId  String?
+  isPrimary Boolean     @default(false)
+  sortOrder Int         @default(0)
+  source    ImageSource @default(UPLOAD)
+  createdAt DateTime    @default(now())
+
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId, sortOrder])
+}
+
+// ==========================================
+// REQUESTS, DONATIONS, WANTED BOARD & REVIEWS
+// ==========================================
+
+model Request {
+  id                        String        @id @default(uuid())
+  bookId                    String
+  requesterId               String
+  donorId                   String
+  message                   String?
+  quantityRequested         Int           @default(1)
+  status                    RequestStatus @default(PENDING)
+  declineReason             String?
+  respondedAt               DateTime?
+  donorConfirmedHandover    Boolean       @default(false)
+  donorConfirmedAt          DateTime?
+  receiverConfirmedHandover Boolean       @default(false)
+  receiverConfirmedAt       DateTime?
+  expiresAt                 DateTime?
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+
+  book          Book           @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  requester     User           @relation("RequestRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  donor         User           @relation("RequestDonor", fields: [donorId], references: [id], onDelete: Cascade)
+  donation      Donation?
+  conversations Conversation[]
+
+  @@index([bookId, status])
+  @@index([requesterId, status])
+  @@index([donorId, status])
+  @@index([bookId, requesterId, status])
+  @@index([expiresAt])
+}
+
+model Donation {
+  id           String         @id @default(uuid())
+  bookId       String
+  requestId    String         @unique
+  donorId      String
+  receiverId   String
+  quantity     Int            @default(1)
+  handoverMode HandoverMode   @default(PICKUP)
+  status       DonationStatus @default(APPROVED)
+  handedOverAt DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  book     Book     @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  request  Request  @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  donor    User     @relation("DonationDonor", fields: [donorId], references: [id], onDelete: Restrict)
+  receiver User     @relation("DonationReceiver", fields: [receiverId], references: [id], onDelete: Restrict)
+  reviews  Review[]
+
+  @@index([donorId, status])
+  @@index([receiverId, status])
+  @@index([completedAt])
+}
+
+model WantedPost {
+  id                String       @id @default(uuid())
+  requesterId       String
+  title             String
+  author            String?
+  isbn              String?
+  categoryId        String?
+  subjectId         String?
+  classOrSemester   String?
+  boardOrUniversity String?
+  language          String       @default("English")
+  description       String?
+  locationId        String?
+  city              String
+  status            WantedStatus @default(OPEN)
+  fulfilledByBookId String?
+  expiresAt         DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  requester       User           @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  category        Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subject         Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  location        Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  fulfilledByBook Book?          @relation("WantedFulfilledByBook", fields: [fulfilledByBookId], references: [id], onDelete: SetNull)
+  conversations   Conversation[]
+  reports         Report[]       @relation("ReportTargetWantedPost")
+
+  @@index([status, city, createdAt])
+  @@index([requesterId, status])
+  @@index([categoryId, subjectId])
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  donationId String
+  reviewerId String
+  revieweeId String
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  reviewer User     @relation("ReviewAuthor", fields: [reviewerId], references: [id], onDelete: Cascade)
+  reviewee User     @relation("ReviewTarget", fields: [revieweeId], references: [id], onDelete: Cascade)
+
+  @@unique([donationId, reviewerId])
+  @@index([revieweeId, createdAt])
+}
+
+// ==========================================
+// WISHLIST & FAVORITES
+// ==========================================
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  bookId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+  @@index([userId, createdAt])
+}
+
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String
+  bookId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+  @@index([userId, createdAt])
+}
+
+// ==========================================
+// CHAT & NOTIFICATIONS
+// ==========================================
+
+model Conversation {
+  id                 String           @id @default(uuid())
+  type               ConversationType @default(DIRECT)
+  bookId             String?
+  requestId          String?
+  wantedPostId       String?
+  lastMessageAt      DateTime?
+  lastMessagePreview String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  book         Book?                     @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  request      Request?                  @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  wantedPost   WantedPost?               @relation(fields: [wantedPostId], references: [id], onDelete: SetNull)
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([lastMessageAt])
+  @@index([bookId])
+  @@index([requestId])
+}
+
+model ConversationParticipant {
+  id             String    @id @default(uuid())
+  conversationId String
+  userId         String
+  isPinned       Boolean   @default(false)
+  isMuted        Boolean   @default(false)
+  lastReadAt     DateTime?
+  joinedAt       DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, isPinned])
+}
+
+model Message {
+  id                 String      @id @default(uuid())
+  conversationId     String
+  senderId           String
+  messageType        MessageType @default(TEXT)
+  content            String?
+  attachmentUrl      String?
+  attachmentPublicId String?
+  suggestedBookId    String?
+  isRead             Boolean     @default(false)
+  readAt             DateTime?
+  createdAt          DateTime    @default(now())
+
+  conversation  Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender        User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  suggestedBook Book?        @relation("SuggestedBook", fields: [suggestedBookId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  metadata  Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+// ==========================================
+// TRUST, SAFETY & ADMIN AUDIT
+// ==========================================
+
+model Report {
+  id                 String           @id @default(uuid())
+  reporterId         String
+  targetType         ReportTargetType
+  targetBookId       String?
+  targetUserId       String?
+  targetWantedPostId String?
+  reason             ReportReason
+  details            String?
+  status             ReportStatus     @default(OPEN)
+  actionTaken        ReportAction     @default(NONE)
+  resolutionNote     String?
+  reviewedById       String?
+  reviewedAt         DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  reporter         User        @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetBook       Book?       @relation("ReportTargetBook", fields: [targetBookId], references: [id], onDelete: Cascade)
+  targetUser       User?       @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+  targetWantedPost WantedPost? @relation("ReportTargetWantedPost", fields: [targetWantedPostId], references: [id], onDelete: Cascade)
+  reviewedBy       User?       @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetBookId])
+  @@index([targetType, targetUserId])
+}
+
+model Block {
+  id        String   @id @default(uuid())
+  blockerId String
+  blockedId String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlockInitiator", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockTarget", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}

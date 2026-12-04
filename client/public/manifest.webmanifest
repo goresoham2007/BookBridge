@@ -1,0 +1,17 @@
+{
+  "name": "BookBridge — Donate. Share. Educate.",
+  "short_name": "BookBridge",
+  "description": "Donate unused books and educational materials to students and verified NGOs.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3E9DC",
+  "theme_color": "#EE5D6C",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

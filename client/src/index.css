@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.leaflet-container {
+  z-index: 1 !important;
+  font-family: Nunito, Poppins, system-ui, sans-serif;
+}
+
+@layer utilities {
+  .bg-rainbow-search {
+    background: linear-gradient(
+      90deg,
+      #7c6cf0 0%,
+      #58c4c6 35%,
+      #a8df65 62%,
+      #f6ad55 82%,
+      #ee5d6c 100%
+    );
+  }
+
+  .bg-chat-pattern {
+    background-image: radial-gradient(rgba(135, 124, 224, 0.14) 1px, transparent 1px),
+      radial-gradient(rgba(238, 93, 108, 0.1) 1px, transparent 1px);
+    background-size: 22px 22px;
+    background-position: 0 0, 11px 11px;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
