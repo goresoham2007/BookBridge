@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X, Loader2, Send } from 'lucide-react';
+import DonorTipNotice from './DonorTipNotice';
 import { requestsApi } from '../../api/requests.api';
 import { useToast } from '../../context/ToastContext';
 import { getApiErrorMessage } from '../../api/client';
@@ -91,6 +92,8 @@ export default function RequestBookModal({ book, onClose, onSuccess }) {
               className="w-full rounded-card border border-brand-border dark:border-[#3A3548] bg-brand-shell dark:bg-[#2A2636] px-4 py-3 text-sm font-semibold"
             />
           </div>
+
+          <DonorTipNotice compact />
 
           <p className="text-[11px] font-semibold text-brand-muted">
             Donor contact details remain private until your request is approved.

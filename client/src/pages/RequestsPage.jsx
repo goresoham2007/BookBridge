@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
 import ReviewModal from '../components/requests/ReviewModal';
+import DonorTipNotice from '../components/requests/DonorTipNotice';
 import BookMapViewer from '../components/map/BookMapViewer';
 import { requestsApi } from '../api/requests.api';
 import { useAuth } from '../context/AuthContext';
@@ -235,6 +236,7 @@ export default function RequestsPage() {
           </div>
         ) : (
           <div className="space-y-4">
+            {tab === 'mine' && <DonorTipNotice />}
             {activeList.map((reqItem) => {
               const isIncoming = tab === 'incoming';
               const counterparty = isIncoming ? reqItem.requester : reqItem.donor;

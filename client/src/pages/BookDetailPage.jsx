@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
 import RequestBookModal from '../components/requests/RequestBookModal';
+import DonorTipNotice from '../components/requests/DonorTipNotice';
 import ReportModal from '../components/safety/ReportModal';
 import BookMapViewer from '../components/map/BookMapViewer';
 import { booksApi } from '../api/books.api';
@@ -384,6 +385,8 @@ export default function BookDetailPage() {
                   </>
                 )}
               </div>
+
+              <DonorTipNotice isOwnListing={user?.id === book.donorId} />
             </div>
           </div>
         )}
